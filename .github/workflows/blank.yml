@@ -1,0 +1,110 @@
+// src/util.js
+
+// Teste Unitário: Função pura
+export function somar(a, b) {
+  if (typeof a !== 'number' || typeof b !== 'number') {
+    throw new Error('Ambos os argumentos devem ser números.');
+  }
+  return a + b;
+}
+
+// Teste de Integração: Função que usa a função 'somar'
+export function calcularTotal(listaDeValores) {
+  if (!Array.isArray(listaDeValores)) {
+    throw new Error('Entrada inválida. Esperado um array.');
+  }
+  
+  let total = 0;
+  for (const valor of listaDeValores) {
+    // Integração: Usa a função somar
+    total = somar(total, valor); 
+  }
+  return total;
+}---
+
+
+
+{
+  "name": "exemplo-ci-testes",
+  "version": "1.0.0",
+  "description": "Exemplo de pipeline de CI com testes automatizados.",
+  "type": "module",
+  "scripts": {
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:watch": "npm test -- --watch"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}
+
+// test/util.test.js
+
+import { somar, calcularTotal } from '../src/util.js';
+
+// --- Teste Unitário ---
+describe('Teste Unitário: Função somar', () => {
+  test('deve retornar a soma correta de dois números positivos', () => {
+    expect(somar(5, 3)).toBe(8);
+  });
+
+  test('deve lançar um erro se o argumento não for um número', () => {
+    expect(() => somar(5, 'a')).toThrow('Ambos os argumentos devem ser números.');
+  });
+});
+
+// --- Teste de Integração ---
+describe('Teste de Integração: Função calcularTotal', () => {
+  test('deve calcular a soma total de um array de valores', () => {
+    const valores = [10, 20, 5, 15];
+    // Este teste verifica se a lógica de iteração E a função somar (integração) funcionam juntas.
+    expect(calcularTotal(valores)).toBe(50); 
+  });
+
+  test('deve retornar 0 para um array vazio', () => {
+    expect(calcularTotal([])).toBe(0);
+  });
+});
+
+
+# .github/workflows/main.yml
+name: CI | Build e Testes Automatizados
+
+# O pipeline será acionado em pushes e Pull Requests para a branch principal
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    name: Build e Testes
+    runs-on: ubuntu-latest # Executado em um ambiente Linux
+
+    steps:
+      # 1. Checkout do Código
+      - name: Checkout do Repositório
+        uses: actions/checkout@v4
+
+      # 2. Configuração do Ambiente (Node.js)
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20' 
+          cache: 'npm' # Habilita cache para acelerar a instalação
+
+      # 3. Instalação de Dependências
+      - name: Instalar Dependências
+        run: npm install
+
+      # 4. Execução dos Testes (Unitários e de Integração)
+      - name: Executar Testes
+        # Usa o script 'test' definido no package.json
+        # Se algum teste falhar, o comando retornará um erro e o Job falhará.
+        run: npm test
+
+      - name: Status de Sucesso
+        if: success()
+        run: echo "✅ Testes concluídos com sucesso! Código limpo para merge."
